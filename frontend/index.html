@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>TranspoBot — Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-brand">🚌 TranspoBot</div>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link active">Dashboard</a>
+    <a href="vehicules.html" class="nav-link">Véhicules</a>
+    <a href="chauffeurs.html" class="nav-link">Chauffeurs</a>
+    <a href="trajets.html" class="nav-link">Trajets</a>
+    <a href="chat.html" class="nav-link highlight">💬 Assistant IA</a>
+  </div>
+</nav>
+
+<main class="container">
+  <h1 class="page-title">Tableau de bord</h1>
+  <div class="kpi-grid" id="kpis">
+    <div class="kpi-card skeleton"></div>
+    <div class="kpi-card skeleton"></div>
+    <div class="kpi-card skeleton"></div>
+    <div class="kpi-card skeleton"></div>
+    <div class="kpi-card skeleton"></div>
+    <div class="kpi-card skeleton"></div>
+  </div>
+
+  <div class="card">
+    <h2 class="section-title">🗺️ Trajets récents</h2>
+    <div class="table-wrap">
+      <table id="table-trajets">
+        <tr><td class="loading-cell">⏳ Chargement...</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <h2 class="section-title">🚗 Véhicules</h2>
+      <div class="table-wrap">
+        <table id="table-vehicules">
+          <tr><td class="loading-cell">⏳ Chargement...</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2 class="section-title">👤 Chauffeurs</h2>
+      <div class="table-wrap">
+        <table id="table-chauffeurs">
+          <tr><td class="loading-cell">⏳ Chargement...</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = 'http://localhost:3000/api';
+
+function badge(s) {
+  const m = {
+    actif:        ['#E1F5EE','#085041'],
+    maintenance:  ['#FAEEDA','#633806'],
+    hors_service: ['#FCEBEB','#791F1F'],
+    termine:      ['#E6F1FB','#0C447C'],
+    en_cours:     ['#EAF3DE','#27500A'],
+    planifie:     ['#EEEDFE','#3C3489'],
+    annule:       ['#FCEBEB','#791F1F'],
+    conge:        ['#FAEEDA','#633806'],
+    suspendu:     ['#FCEBEB','#791F1F'],
+  };
+  const [bg, c] = m[s] || ['#eee','#333'];
+  return `<span class="badge" style="background:${bg};color:${c}">${s.replace('_',' ')}</span>`;
+}
+
+function fmt(dt) {
+  if (!dt) return '—';
+  return new Date(dt).toLocaleString('fr-SN', {
+    day:'2-digit', month:'2-digit',
+    hour:'2-digit', minute:'2-digit'
+  });
+}
+
+async function loadAll() {
+  try {
+    const [vehicules, chauffeurs, trajets, incidents] = await Promise.all([
+      fetch(`${API}/vehicules`).then(r => r.json()),
+      fetch(`${API}/chauffeurs`).then(r => r.json()),
+      fetch(`${API}/trajets`).then(r => r.json()),
+      fetch(`${API}/incidents`).then(r => r.json()),
+    ]);
+
+    const actifs  = vehicules.filter(v => v.statut === 'actif').length;
+    const maint   = vehicules.filter(v => v.statut === 'maintenance').length;
+    const hs      = vehicules.filter(v => v.statut === 'hors_service').length;
+    const enCours = trajets.filter(t => t.statut === 'en_cours').length;
+
+    // KPIs
+    document.getElementById('kpis').innerHTML = `
+      <div class="kpi-card"><span class="kpi-val blue">${vehicules.length}</span><span class="kpi-label">Véhicules total</span></div>
+      <div class="kpi-card"><span class="kpi-val green">${actifs}</span><span class="kpi-label">Véhicules actifs</span></div>
+      <div class="kpi-card"><span class="kpi-val amber">${maint}</span><span class="kpi-label">En maintenance</span></div>
+      <div class="kpi-card"><span class="kpi-val red">${hs}</span><span class="kpi-label">Hors service</span></div>
+      <div class="kpi-card"><span class="kpi-val blue">${chauffeurs.length}</span><span class="kpi-label">Chauffeurs</span></div>
+      <div class="kpi-card"><span class="kpi-val red">${incidents.length}</span><span class="kpi-label">Incidents</span></div>
+    `;
+
+    // Trajets
+    document.getElementById('table-trajets').innerHTML = `
+      <tr>
+        <th>Chauffeur</th><th>Véhicule</th><th>Ligne</th>
+        <th>Départ</th><th>Passagers</th><th>Statut</th>
+      </tr>
+      ${trajets.map(t => `<tr>
+        <td>${t.nom} ${t.prenom}</td>
+        <td><code>${t.immatriculation}</code></td>
+        <td>${t.ligne}</td>
+        <td>${fmt(t.date_heure_depart)}</td>
+        <td>${t.nb_passagers}</td>
+        <td>${badge(t.statut)}</td>
+      </tr>`).join('')}
+    `;
+
+    // Véhicules
+    document.getElementById('table-vehicules').innerHTML = `
+      <tr><th>Immat.</th><th>Marque</th><th>Km</th><th>Statut</th></tr>
+      ${vehicules.map(v => `<tr>
+        <td><code>${v.immatriculation}</code></td>
+        <td>${v.marque} ${v.modele}</td>
+        <td>${v.kilometrage.toLocaleString()} km</td>
+        <td>${badge(v.statut)}</td>
+      </tr>`).join('')}
+    `;
+
+    // Chauffeurs
+    document.getElementById('table-chauffeurs').innerHTML = `
+      <tr><th>Nom</th><th>Téléphone</th><th>Statut</th></tr>
+      ${chauffeurs.map(c => `<tr>
+        <td>${c.nom} ${c.prenom}</td>
+        <td>${c.telephone}</td>
+        <td>${badge(c.statut)}</td>
+      </tr>`).join('')}
+    `;
+
+  } catch(err) {
+    console.error(err);
+    document.getElementById('kpis').innerHTML =
+      `<p style="color:red;grid-column:1/-1">❌ Impossible de contacter le serveur : ${err.message}</p>`;
+  }
+}
+
+loadAll();
+</script>
+</body>
+</html>

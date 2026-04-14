@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>TranspoBot — Véhicules</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-brand">🚌 TranspoBot</div>
+  <div class="nav-links">
+    <a href="index.html" class="nav-link">Dashboard</a>
+    <a href="vehicules.html" class="nav-link active">Véhicules</a>
+    <a href="chauffeurs.html" class="nav-link">Chauffeurs</a>
+    <a href="trajets.html" class="nav-link">Trajets</a>
+    <a href="chat.html" class="nav-link highlight">💬 Assistant IA</a>
+  </div>
+</nav>
+
+<main class="container">
+  <h1 class="page-title">🚗 Véhicules</h1>
+  <div class="card">
+    <div class="table-wrap">
+      <table id="tbl">
+        <tr><td class="loading-cell">⏳ Chargement des données...</td></tr>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+function badge(s) {
+  const m = {
+    actif:        ['#E1F5EE','#085041'],
+    maintenance:  ['#FAEEDA','#633806'],
+    hors_service: ['#FCEBEB','#791F1F']
+  };
+  const [bg, c] = m[s] || ['#eee','#333'];
+  return `<span class="badge" style="background:${bg};color:${c}">${s.replace('_',' ')}</span>`;
+}
+
+fetch('http://localhost:3000/api/vehicules')
+  .then(r => r.json())
+  .then(vehicules => {
+    const tbl = document.getElementById('tbl');
+    if (vehicules.length === 0) {
+      tbl.innerHTML = '<tr><td class="loading-cell">Aucun véhicule trouvé.</td></tr>';
+      return;
+    }
+    tbl.innerHTML = `
+      <tr>
+        <th>Immatriculation</th>
+        <th>Marque</th>
+        <th>Modèle</th>
+        <th>Capacité</th>
+        <th>Kilométrage</th>
+        <th>Statut</th>
+        <th>Mise en service</th>
+      </tr>
+      ${vehicules.map(v => `
+        <tr>
+          <td><code>${v.immatriculation}</code></td>
+          <td>${v.marque}</td>
+          <td>${v.modele}</td>
+          <td>${v.capacite} places</td>
+          <td>${v.kilometrage.toLocaleString()} km</td>
+          <td>${badge(v.statut)}</td>
+          <td>${new Date(v.date_mise_en_service).toLocaleDateString('fr')}</td>
+        </tr>
+      `).join('')}
+    `;
+  })
+  .catch(err => {
+    document.getElementById('tbl').innerHTML =
+      `<tr><td class="loading-cell" style="color:red">❌ Erreur : ${err.message}</td></tr>`;
+  });
+</script>
+</body>
+</html>
